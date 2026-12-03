@@ -49,3 +49,6 @@ Cloudflare無料アカウントが必要です。以下はこのフォルダで�
 - サーバーの公開・実際の複数端末・実プッシュ通知は未検証。予約は家族の予定共有用で、車の物理的な利用や安全を制御しない。
 
 参考： https://developers.cloudflare.com/workers/platform/limits/ 、 https://developers.cloudflare.com/workers/configuration/cron-triggers/ 、 https://developers.cloudflare.com/d1/ 、 https://www.rfc-editor.org/rfc/rfc8291 、 https://www.rfc-editor.org/rfc/rfc8292
+
+## 一時的な暗証番号なし運用
+`ALLOW_CODELESS = "true"` かつ `FAMILY_CODE` 未設定の間は名前の選択だけで利用できます。公開URLを知った第三者も閲覧・操作できるため、実名や実際の予定は登録せずテスト用途に限定することを推奨します。保護を再開するには12文字以上の `FAMILY_CODE` をWorkerのSecretに設定し、`ALLOW_CODELESS` を false に変更し、D1の sessions と subscriptions を削除して既存端末の再認証を行います。秘密情報はGitHubに登録しません。
