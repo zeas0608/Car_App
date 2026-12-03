@@ -28,7 +28,15 @@ async function api(req,env){const p=new URL(req.url).pathname,method=req.method;
  const m=await auth(req,env);if(p==='/api/state'&&method==='GET')return json(await state(env,m));if(method!=='POST')fail(404,'見つかりません');const b=await body(req);const t=now();
  if(p==='/api/push-init'){const config=await ensurePushConfig(env,new URL(req.url).origin);return json({pushKey:config.VAPID_PUBLIC_KEY});}
  switch(p){
- case '/api/start':await run(env,'INSERT INTO usage(id,member_id,started) VALUES (?,?,?)',id(),m.id,t);break;
+ case '/api/start':{
+ const acknowledged=typeof b.ackReservationId==='string'?b.ackReservationId:'';
+ const started=await run(env,'INSERT INTO usage(id,member_id,started) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM reservations WHERE member_id<>? AND start<=? AND end>? AND id<>?)',id(),m.id,t,m.id,t,t,acknowledged);
+ if(!changes(started)){
+  const conflict=await one(env,'SELECT r.id,r.start,r.end,m.name FROM reservations r JOIN members m ON m.id=r.member_id WHERE r.member_id<>? AND r.start<=? AND r.end>? AND r.id<>? ORDER BY r.start LIMIT 1',m.id,t,t,acknowledged);
+  if(conflict)return json({error:'他の家族の予約時間中です',code:'reservation_caution',conflict},409);
+  fail(409,'予約状況が変わりました。もう一度使用開始を押してください');
+ }
+ break;}
  case '/api/end':if(!changes(await run(env,'UPDATE usage SET ended=?,ended_by=? WHERE id=? AND ended IS NULL AND (member_id=? OR ?=1)',t,m.id,String(b.id),m.id,b.force===true?1:0)))fail(409,'使用状況が変わりました。もう一度確認してください');break;
  case '/api/reserve':{const [s,e]=range(b);await run(env,'INSERT INTO reservations VALUES (?,?,?,?)',id(),m.id,s,e);break;}
  case '/api/reschedule':{const [s,e]=range(b);if(!changes(await run(env,'UPDATE reservations SET start=?,end=? WHERE id=? AND member_id=? AND start>?',s,e,String(b.id),m.id,t)))fail(409,'開始済み、または変更できない予約です');break;}

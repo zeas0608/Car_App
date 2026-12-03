@@ -12,3 +12,20 @@ test('explicit temporary codeless mode, and code takes precedence when configure
 
 test('automatic VAPID initialization persists a single key, exposes only public key and retains existing identity',async()=>{const e=fixture();const token=(await call(e,'login',{code:e.FAMILY_CODE,memberId:'father'})).token;assert.equal((await call(e,'state',undefined,token)).pushKey,null);assert.equal((await call(e,'push-init',{})).status,401);const a=await call(e,'push-init',{},token),b=await call(e,'push-init',{},token);assert.equal(a.status,200);assert.equal(a.pushKey,b.pushKey);assert.equal(unb64(a.pushKey).length,65);assert.deepEqual(Object.keys(a).sort(),['pushKey','status']);const saved=e.db.prepare('SELECT * FROM push_identity').get();assert.equal(saved.public_key,a.pushKey);assert.ok(JSON.parse(saved.private_jwk).d);assert.equal(saved.subject,'https://car.example/');const s=await call(e,'state',undefined,token);assert.equal(s.pushKey,a.pushKey);assert.ok(!JSON.stringify(s).includes(JSON.parse(saved.private_jwk).d));});
 test('automatic push initialization refuses to replace lost key when subscriptions exist',async()=>{const e=fixture();const token=(await call(e,'login',{code:e.FAMILY_CODE,memberId:'father'})).token;e.db.prepare('INSERT INTO subscriptions VALUES (?,?,?,?,1)').run('https://fcm.googleapis.com/fcm/send/old','father','old','old');assert.equal((await call(e,'push-init',{},token)).status,409);assert.equal(e.db.prepare('SELECT COUNT(*) AS n FROM push_identity').get().n,0);});
+
+
+test('starting during another member reservation requires confirmation of the current reservation only',async()=>{
+ const e=fixture(),a=(await call(e,'login',{code:e.FAMILY_CODE,memberId:'father'})).token,b=(await call(e,'login',{code:e.FAMILY_CODE,memberId:'mother'})).token;
+ const t=Date.now();
+ e.db.prepare('INSERT INTO reservations VALUES (?,?,?,?)').run('active','mother',t-60000,t+600000);
+ const caution=await call(e,'start',{},a);
+ assert.equal(caution.status,409);assert.equal(caution.code,'reservation_caution');assert.equal(caution.conflict.id,'active');assert.equal(caution.conflict.name,'お母さん');
+ assert.equal((await call(e,'state',undefined,a)).usage,null);
+ assert.equal((await call(e,'start',{ackReservationId:'wrong'},a)).code,'reservation_caution');
+ const started=await call(e,'start',{ackReservationId:'active'},a);assert.equal(started.status,200);assert.equal(started.usage.member_id,'father');
+ await call(e,'end',{id:started.usage.id},a);
+ const own=await call(e,'start',{},b);assert.equal(own.status,200);
+ await call(e,'end',{id:own.usage.id},b);
+ e.db.prepare('UPDATE reservations SET start=?,end=? WHERE id=?').run(t-120000,t-60000,'active');
+ assert.equal((await call(e,'start',{},a)).status,200);
+});
