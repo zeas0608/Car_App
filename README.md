@@ -52,3 +52,6 @@ Cloudflare無料アカウントが必要です。以下はこのフォルダで�
 
 ## 一時的な暗証番号なし運用
 `ALLOW_CODELESS = "true"` かつ `FAMILY_CODE` 未設定の間は名前の選択だけで利用できます。公開URLを知った第三者も閲覧・操作できるため、実名や実際の予定は登録せずテスト用途に限定することを推奨します。保護を再開するには12文字以上の `FAMILY_CODE` をWorkerのSecretに設定し、`ALLOW_CODELESS` を false に変更し、D1の sessions と subscriptions を削除して既存端末の再認証を行います。秘密情報はGitHubに登録しません。
+
+## Cloudflare Git連携での通知設定
+既存Workerのビルド用シークレットに VAPID_PUBLIC_KEY、VAPID_PRIVATE_JWK、VAPID_SUBJECT の3つを登録した場合、通常の `wrangler deploy` がカスタムビルドを実行し、Wrangler secret bulk の標準入力経由で実行時シークレットへ同期します。秘密値をログ・GitHub・公開アセットへ出しません。3つとも未登録なら何も変更せず、部分登録や不一致では停止します。既存Workerとシークレット書き込み権限を持つビルドトークンが必要です。同期が成功し本番通知を検証できた後は、ビルド側の3つを削除しても実行時シークレットは維持されます。既存登録済み端末がある場合は通知鍵を再生成しないでください。

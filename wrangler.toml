@@ -13,3 +13,6 @@ database_name = "uchino-kuruma"
 database_id = "e986dc64-6d42-4f57-accf-80590d0356be"
 [triggers]
 crons = ["* * * * *"]
+
+[build]
+command = "node scripts/sync-push-secrets.mjs"
