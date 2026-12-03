@@ -17,7 +17,7 @@ async function state(env,m){const results=await env.DB.batch([
  q(env,'SELECT u.id,u.member_id,m.name,u.started FROM usage u JOIN members m ON m.id=u.member_id WHERE u.ended IS NULL'),
  q(env,'SELECT r.*,m.name FROM reservations r JOIN members m ON m.id=r.member_id WHERE r.end>? ORDER BY r.start LIMIT 200',now()),
  q(env,'SELECT u.*,m.name,e.name AS ended_name FROM usage u JOIN members m ON m.id=u.member_id LEFT JOIN members e ON e.id=u.ended_by WHERE u.ended IS NOT NULL ORDER BY u.started DESC LIMIT 100')]);
- return {me:{id:m.id,name:m.name},members:results[0].results,usage:results[1].results[0]||null,reservations:results[2].results,history:results[3].results,pushKey:env.VAPID_PUBLIC_KEY||null};}
+ return {me:{id:m.id,name:m.name},members:results[0].results,usage:results[1].results[0]||null,reservations:results[2].results,history:results[3].results,pushKey:env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_JWK&&env.VAPID_SUBJECT?env.VAPID_PUBLIC_KEY:null};}
 async function api(req,env){const p=new URL(req.url).pathname,method=req.method;if(method!=='GET'&&method!=='POST')fail(405,'操作できません');
  if(method==='POST'&&req.headers.get('Origin')&&req.headers.get('Origin')!==new URL(req.url).origin)fail(403,'不正なアクセス');
  if(p==='/api/join'&&method==='GET'){return json(codeless(env)?{codeRequired:false,members:await all(env,'SELECT id,name FROM members WHERE active=1 ORDER BY rowid')}:{codeRequired:true});}
