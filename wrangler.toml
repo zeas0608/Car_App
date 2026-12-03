@@ -8,6 +8,6 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "uchino-kuruma"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "e986dc64-6d42-4f57-accf-80590d0356be"
 [triggers]
 crons = ["* * * * *"]
