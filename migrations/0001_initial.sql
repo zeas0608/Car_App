@@ -1,0 +1,12 @@
+CREATE TABLE members(id TEXT PRIMARY KEY,name TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
+INSERT INTO members VALUES ('father','お父さん',1),('mother','お母さん',1),('member3','家族3',1);
+CREATE TABLE sessions(token TEXT PRIMARY KEY,member_id TEXT NOT NULL REFERENCES members(id),expires INTEGER NOT NULL);
+CREATE TABLE usage(id TEXT PRIMARY KEY,member_id TEXT NOT NULL REFERENCES members(id),started INTEGER NOT NULL,ended INTEGER,ended_by TEXT REFERENCES members(id));
+CREATE UNIQUE INDEX one_active_usage ON usage((1)) WHERE ended IS NULL;
+CREATE TABLE reservations(id TEXT PRIMARY KEY,member_id TEXT NOT NULL REFERENCES members(id),start INTEGER NOT NULL,end INTEGER NOT NULL CHECK(end>start));
+CREATE INDEX reservation_start ON reservations(start);
+CREATE TRIGGER no_overlap_insert BEFORE INSERT ON reservations WHEN EXISTS (SELECT 1 FROM reservations WHERE start<NEW.end AND end>NEW.start) BEGIN SELECT RAISE(ABORT,'reservation_overlap'); END;
+CREATE TRIGGER no_overlap_update BEFORE UPDATE ON reservations WHEN EXISTS (SELECT 1 FROM reservations WHERE id<>NEW.id AND start<NEW.end AND end>NEW.start) BEGIN SELECT RAISE(ABORT,'reservation_overlap'); END;
+CREATE TABLE subscriptions(endpoint TEXT PRIMARY KEY,member_id TEXT NOT NULL REFERENCES members(id),p256dh TEXT NOT NULL,auth TEXT NOT NULL,reminder INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE notifications(event TEXT NOT NULL,endpoint TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(event,endpoint));
+CREATE TABLE login_limits(bucket TEXT PRIMARY KEY,attempts INTEGER NOT NULL,expires INTEGER NOT NULL);
